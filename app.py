@@ -218,6 +218,8 @@ defaults = {
     "llm_errors": 0,
     "rag_retrieval_count": 0,
     "rag_hit_count": 0,
+    # ── File tracking ───────────────────────────────────────
+    "processed_files": {},
 }
 for key, value in defaults.items():
     if key not in st.session_state:
@@ -318,28 +320,32 @@ with st.sidebar:
         "<small>Sube un texto en inglés, imagen, PDF o cualquier documento para analizarlo.</small>",
         unsafe_allow_html=True,
     )
-    uploaded_file = st.file_uploader("Selecciona un archivo", type=None, label_visibility="collapsed")
+    uploaded_file = st.file_uploader(
+        "Selecciona un archivo",
+        type=None,
+        label_visibility="collapsed",
+        help="Formatos soportados con extracción de texto: TXT, CSV, JSON, Markdown, HTML, PDF",
+    )
 
     if uploaded_file is not None:
-        file_details = {
-            "Nombre": uploaded_file.name,
-            "Tipo": uploaded_file.type or "Desconocido",
-            "Tamaño": f"{uploaded_file.size / 1024:.2f} KB",
-        }
-        for k, v in file_details.items():
-            st.write(f"**{k}:** {v}")
+        fname = uploaded_file.name
+        already_processed = fname in st.session_state.processed_files
 
-        if uploaded_file.type and uploaded_file.type.startswith("image/"):
-            st.image(uploaded_file, caption="Vista previa", use_container_width=True)
+        if not already_processed:
+            # Preview image before processing
+            if uploaded_file.type and uploaded_file.type.startswith("image/"):
+                st.image(uploaded_file, caption=fname, use_container_width=True)
 
-        if st.button("📤 Procesar archivo", key="process_file"):
-            with st.spinner("Procesando archivo…"):
-                processed = process_uploaded_file(uploaded_file, level=st.session_state.selected_level)
+            with st.spinner(f"Procesando '{fname}'…"):
+                processed = process_uploaded_file(
+                    uploaded_file, level=st.session_state.selected_level
+                )
                 st.session_state.uploaded_file = processed
                 lvl_code = st.session_state.selected_level.split()[0]
                 lvl_badge = format_level_badge(lvl_code)
 
-                # Index document content in RAG
+                n_chunks = 0
+                rag_indexed = False
                 if (
                     processed
                     and processed.get("is_text_file")
@@ -352,12 +358,21 @@ with st.sidebar:
                         level=st.session_state.selected_level,
                         mime_type=processed["type"],
                     )
-                    index_note = f" ({n_chunks} fragmentos indexados en RAG)"
-                else:
-                    index_note = ""
+                    rag_indexed = True
 
+                # Store tracking info
+                size_kb = uploaded_file.size / 1024 if uploaded_file.size else 0
+                st.session_state.processed_files[fname] = {
+                    "chunks": n_chunks,
+                    "size_kb": size_kb,
+                    "type": uploaded_file.type or "application/octet-stream",
+                    "indexed": rag_indexed,
+                    "timestamp": datetime.now().strftime("%H:%M:%S"),
+                }
+
+                index_note = f" ({n_chunks} fragmentos indexados en RAG)" if rag_indexed else ""
                 sys_msg = (
-                    f"{lvl_badge} El archivo **'{uploaded_file.name}'** se ha subido correctamente{index_note}. "
+                    f"{lvl_badge} El archivo **'{fname}'** se ha subido correctamente{index_note}. "
                     f"Ahora puedes pedirme que lo analice, extraiga vocabulario, "
                     f"explique estructuras o cree ejercicios adaptados a tu nivel {lvl_code}."
                 )
@@ -367,7 +382,29 @@ with st.sidebar:
                     "content": sys_msg,
                     "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 })
-                st.rerun()
+            st.rerun()
+
+    # ── Processed files cards ────────────────────────────────
+    if st.session_state.processed_files:
+        st.markdown("**Archivos en esta sesión:**")
+        for pname, pinfo in st.session_state.processed_files.items():
+            is_indexed = pinfo["indexed"]
+            border_color = "#4CAF50" if is_indexed else "#FF9800"
+            icon = "✅" if is_indexed else "🔶"
+            rag_text = (
+                f"RAG: {pinfo['chunks']} fragmentos" if is_indexed else "Sin indexar en RAG"
+            )
+            st.markdown(
+                f"""
+                <div style="border-left:3px solid {border_color}; padding:6px 10px;
+                            border-radius:6px; margin-bottom:6px;
+                            background:rgba(0,0,0,0.03); font-size:0.82rem;">
+                    {icon} <strong>{pname}</strong><br>
+                    <span style="color:#666;">{pinfo['size_kb']:.1f} KB · {rag_text} · {pinfo['timestamp']}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
     st.markdown("---")
 
@@ -384,6 +421,7 @@ with st.sidebar:
         st.session_state.chat_started = False
         st.session_state.greeting_added = False
         st.session_state.uploaded_file = None
+        st.session_state.processed_files = {}
         st.session_state.user_topics = []
         st.session_state.session_id = new_id
         st.session_state.rag_last_context = {"turns": [], "doc_chunks": [], "has_context": False}

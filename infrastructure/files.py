@@ -8,11 +8,29 @@ detects MIME type, and optionally decodes text content.
 from __future__ import annotations
 
 import base64
+import io
 import mimetypes
 
 from infrastructure.logger import get_logger
 
 _log = get_logger(__name__)
+
+
+def _extract_pdf_text(bytes_data: bytes) -> str | None:
+    """Extract plain text from a PDF using pypdf. Returns None on failure or empty PDF."""
+    try:
+        import pypdf  # optional dep — only imported when a PDF is uploaded
+
+        reader = pypdf.PdfReader(io.BytesIO(bytes_data))
+        pages_text: list[str] = []
+        for page in reader.pages:
+            text = page.extract_text() or ""
+            if text.strip():
+                pages_text.append(text.strip())
+        return "\n\n".join(pages_text) if pages_text else None
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("PDF text extraction failed: %s", exc)
+        return None
 
 
 def process_uploaded_file(uploaded_file, level: str = "B1 (Intermediate)") -> dict | None:
@@ -47,6 +65,11 @@ def process_uploaded_file(uploaded_file, level: str = "B1 (Intermediate)") -> di
                 text_content = bytes_data.decode("latin-1")
             except Exception:
                 pass
+    elif file_type == "application/pdf" or uploaded_file.name.lower().endswith(".pdf"):
+        extracted = _extract_pdf_text(bytes_data)
+        if extracted:
+            is_text_file = True
+            text_content = extracted
 
     level_code = level.split()[0]
 
