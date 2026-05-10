@@ -1,0 +1,9 @@
+streamlit
+langchain
+langchain-openai
+openai
+python-dotenv
+Pillow
+chromadb
+plotly
+pandas

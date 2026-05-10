@@ -25,6 +25,13 @@ build/
 # Streamlit cache
 .streamlit/cache/
 
+# Logs
+logs/
+
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# ChromaDB
+chromadb/
+rag_store/
