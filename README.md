@@ -3,6 +3,8 @@
 Tutor de **inglés americano** con IA, pensado para hispanohablantes.  
 Construido con [Streamlit](https://streamlit.io) + [LangChain](https://www.langchain.com) + [OpenRouter](https://openrouter.ai).
 
+> **Basado en** [Polyglot - Multilingual Learning Assistant](https://github.com/umairalipathan1980/Polyglot---Multilingual-Learning-Assistant)
+
 ---
 
 ## ¿Qué hace?

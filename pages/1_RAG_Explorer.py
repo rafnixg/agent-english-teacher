@@ -135,7 +135,7 @@ with tab_docs:
         # Truncate content for display
         display_df = df.copy()
         display_df["content"] = display_df["content"].str[:150] + "…"
-        st.dataframe(display_df, use_container_width=True, height=450)
+        st.dataframe(display_df, width='stretch', height=450)
 
         # Export CSV
         csv = df.to_csv(index=False).encode("utf-8")
@@ -187,7 +187,7 @@ with tab_search:
                 distances.append(dist)
 
             result_df = pd.DataFrame(rows)
-            st.dataframe(result_df, use_container_width=True, height=350)
+            st.dataframe(result_df, width='stretch', height=350)
 
             # Store distances for the histogram tab
             st.session_state["_explorer_distances"] = distances
@@ -223,7 +223,7 @@ with tab_charts:
                 color_discrete_sequence=px.colors.qualitative.Set2,
             )
             fig_levels.update_layout(showlegend=False, height=350)
-            st.plotly_chart(fig_levels, use_container_width=True)
+            st.plotly_chart(fig_levels, width='stretch')
 
         # Topic frequency (topics field is a comma-separated string)
         if "topics" in df.columns:
@@ -252,7 +252,7 @@ with tab_charts:
                     color_continuous_scale="Blues",
                 )
                 fig_topics.update_layout(yaxis={"categoryorder": "total ascending"}, height=500)
-                st.plotly_chart(fig_topics, use_container_width=True)
+                st.plotly_chart(fig_topics, width='stretch')
 
         # Session timeline (turns by timestamp)
         if "timestamp" in df.columns:
@@ -270,7 +270,7 @@ with tab_charts:
                         markers=True,
                     )
                     fig_time.update_layout(height=300)
-                    st.plotly_chart(fig_time, use_container_width=True)
+                    st.plotly_chart(fig_time, width='stretch')
                 except Exception:
                     pass  # If timestamp parsing fails, skip chart
 
@@ -286,7 +286,7 @@ with tab_charts:
                 color_discrete_map={"user": "#2196F3", "assistant": "#4CAF50"},
             )
             fig_roles.update_layout(height=300)
-            st.plotly_chart(fig_roles, use_container_width=True)
+            st.plotly_chart(fig_roles, width='stretch')
 
 # ─────────────────────────────────────────────────────────────
 # Tab 4 - Cosine distance histogram (from last search)
@@ -320,7 +320,7 @@ with tab_hist:
             annotation_position="top right",
         )
         fig_hist.update_layout(height=400)
-        st.plotly_chart(fig_hist, use_container_width=True)
+        st.plotly_chart(fig_hist, width='stretch')
 
         st.caption(
             "Distancias por debajo del umbral rojo (< 0.5) son los fragmentos "

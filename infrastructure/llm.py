@@ -303,6 +303,22 @@ sin repetirlos literalmente:
         else:
             session_state["rag_last_context"] = {"turns": [], "doc_chunks": [], "has_context": False}
 
+        # ── RAG: retrieve methodology context ─────────────────────
+        if rag is not None:
+            meth_chunks = rag.retrieve_methodology(current_question)
+            if meth_chunks:
+                meth_text = "\n\n".join(
+                    f"[{c['filename']}]: {c['content']}" for c in meth_chunks
+                )
+                specific_prompt += f"""
+
+## METODOLOGÍA DE ENSEÑANZA (referencia pedagógica interna)
+Los siguientes fragmentos de materiales de metodología son relevantes para esta pregunta.
+Úsalos para fundamentar y enriquecer tu respuesta, sin citarlos explícitamente:
+
+{meth_text}
+"""
+
         # ── Sliding window: keep only last N recent turns ────────
         recent_messages = session_state.messages[-(_RECENT_TURNS_WINDOW * 2):]
 

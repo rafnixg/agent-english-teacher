@@ -1,5 +1,4 @@
 import streamlit as st
-import uuid
 import base64
 from datetime import datetime
 
@@ -17,6 +16,22 @@ from application.export import get_chat_history_markdown
 from infrastructure.rag import RAGManager
 from infrastructure.files import process_uploaded_file
 from infrastructure.logger import setup_logging
+from infrastructure.workspace_store import WorkspaceStore, DEFAULT_WORKSPACE_ID
+
+
+@st.cache_resource
+def _get_ws_store() -> WorkspaceStore:
+    """Single WorkspaceStore instance shared across all Streamlit reruns."""
+    return WorkspaceStore()
+
+
+def _apply_workspace(workspace_id: str) -> None:
+    """Load a workspace's persisted data into st.session_state and create its RAGManager."""
+    ws_data = _get_ws_store().load_workspace(workspace_id)
+    for k, v in ws_data.items():
+        st.session_state[k] = v
+    st.session_state.current_workspace_id = workspace_id
+    st.session_state.rag = RAGManager(workspace_id)
 
 setup_logging()
 
@@ -198,36 +213,11 @@ st.markdown(
 )
 
 # ─────────────────────────────────────────────────────────────
-# Session state initialization
+# Workspace initialization
 # ─────────────────────────────────────────────────────────────
-defaults = {
-    "messages": [],
-    "session_id": str(uuid.uuid4()),
-    "chat_history": [],
-    "chat_started": False,
-    "greeting_added": False,
-    "uploaded_file": None,
-    "selected_level": "B1 (Intermedio)",
-    "level_history": [],
-    "user_topics": [],
-    "current_level_changed": False,
-    "rag_last_context": {"turns": [], "doc_chunks": [], "has_context": False},
-    # ── Observability metrics ────────────────────────────────
-    "llm_call_count": 0,
-    "llm_total_time_ms": 0.0,
-    "llm_errors": 0,
-    "rag_retrieval_count": 0,
-    "rag_hit_count": 0,
-    # ── File tracking ───────────────────────────────────────
-    "processed_files": {},
-}
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
-# Initialize RAGManager once per session (tied to session_id)
-if "rag" not in st.session_state:
-    st.session_state.rag = RAGManager(st.session_state.session_id)
+if "current_workspace_id" not in st.session_state:
+    # First ever load in this browser tab — initialize from the default workspace
+    _apply_workspace(DEFAULT_WORKSPACE_ID)
 
 # ─────────────────────────────────────────────────────────────
 # Sidebar
@@ -235,6 +225,73 @@ if "rag" not in st.session_state:
 with st.sidebar:
     st.markdown("<h1 class='sidebar-title'>🇺🇸 English Teacher AI</h1>", unsafe_allow_html=True)
     st.markdown("*Tu tutor de **American English** con IA*")
+    st.markdown("---")
+
+    # ── Workspace selector ───────────────────────────────────
+    st.markdown("### 🗂️ Workspace")
+    _ws_store = _get_ws_store()
+    ws_list = _ws_store.list_workspaces()
+    ws_ids = [w["id"] for w in ws_list]
+    ws_names_map = {w["id"]: w["name"] for w in ws_list}
+    current_ws_idx = next(
+        (i for i, wid in enumerate(ws_ids) if wid == st.session_state.current_workspace_id), 0
+    )
+
+    col_ws, col_add = st.columns([4, 1])
+    with col_ws:
+        selected_ws_id = st.selectbox(
+            "Workspace activo",
+            ws_ids,
+            index=current_ws_idx,
+            format_func=lambda wid: ws_names_map.get(wid, wid),
+            label_visibility="collapsed",
+            key="ws_selector",
+        )
+    with col_add:
+        if st.button("➕", key="btn_toggle_new_ws", help="Crear workspace"):
+            st.session_state._show_new_ws = not st.session_state.get("_show_new_ws", False)
+
+    if st.session_state.get("_show_new_ws", False):
+        new_ws_name = st.text_input(
+            "Nombre del nuevo workspace",
+            key="new_ws_name_input",
+            placeholder="Ej: Gramática B2",
+            label_visibility="collapsed",
+        )
+        col_c, col_x = st.columns(2)
+        with col_c:
+            if st.button("✅ Crear", key="btn_create_ws"):
+                name = st.session_state.get("new_ws_name_input", "").strip()
+                if name:
+                    _ws_store.save_workspace(st.session_state.current_workspace_id, st.session_state)
+                    new_ws = _ws_store.create_workspace(name)
+                    _apply_workspace(new_ws["id"])
+                    st.session_state._show_new_ws = False
+                    st.rerun()
+        with col_x:
+            if st.button("✖ Cancelar", key="btn_cancel_ws"):
+                st.session_state._show_new_ws = False
+                st.rerun()
+
+    # Switch workspace if selection changed
+    if selected_ws_id != st.session_state.current_workspace_id:
+        _ws_store.save_workspace(st.session_state.current_workspace_id, st.session_state)
+        _apply_workspace(selected_ws_id)
+        st.rerun()
+
+    # Delete button — not available for "default"
+    if st.session_state.current_workspace_id != DEFAULT_WORKSPACE_ID:
+        if st.button(
+            "🗑️ Eliminar este workspace",
+            key="btn_delete_ws",
+            help="Elimina el workspace y sus datos del RAG",
+        ):
+            if "rag" in st.session_state:
+                st.session_state.rag.clear_session()
+            _ws_store.delete_workspace(st.session_state.current_workspace_id)
+            _apply_workspace(DEFAULT_WORKSPACE_ID)
+            st.rerun()
+
     st.markdown("---")
 
     # ── Level selection ──────────────────────────────────────
@@ -288,6 +345,7 @@ with st.sidebar:
             "content": level_msg,
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         })
+        _get_ws_store().save_workspace(st.session_state.current_workspace_id, st.session_state)
         st.rerun()
 
     st.markdown("---")
@@ -334,7 +392,7 @@ with st.sidebar:
         if not already_processed:
             # Preview image before processing
             if uploaded_file.type and uploaded_file.type.startswith("image/"):
-                st.image(uploaded_file, caption=fname, use_container_width=True)
+                st.image(uploaded_file, caption=fname, width='stretch')
 
             with st.spinner(f"Procesando '{fname}'…"):
                 processed = process_uploaded_file(
@@ -382,53 +440,70 @@ with st.sidebar:
                     "content": sys_msg,
                     "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 })
+            _get_ws_store().save_workspace(st.session_state.current_workspace_id, st.session_state)
             st.rerun()
 
-    # ── Processed files cards ────────────────────────────────
+    # ── Archivos RAG de este workspace ───────────────────────
     if st.session_state.processed_files:
-        st.markdown("**Archivos en esta sesión:**")
+        st.markdown("**📚 Archivos indexados en RAG:**")
+        rag_file_counts: dict[str, int] = {}
+        if "rag" in st.session_state:
+            rag_file_counts = st.session_state.rag.get_indexed_files()
+
         for pname, pinfo in st.session_state.processed_files.items():
             is_indexed = pinfo["indexed"]
+            live_chunks = rag_file_counts.get(pname, pinfo["chunks"]) if is_indexed else 0
             border_color = "#4CAF50" if is_indexed else "#FF9800"
             icon = "✅" if is_indexed else "🔶"
-            rag_text = (
-                f"RAG: {pinfo['chunks']} fragmentos" if is_indexed else "Sin indexar en RAG"
-            )
+            rag_text = f"RAG: {live_chunks} fragmentos" if is_indexed else "Sin indexar en RAG"
             st.markdown(
                 f"""
                 <div style="border-left:3px solid {border_color}; padding:6px 10px;
                             border-radius:6px; margin-bottom:6px;
                             background:rgba(0,0,0,0.03); font-size:0.82rem;">
                     {icon} <strong>{pname}</strong><br>
-                    <span style="color:#666;">{pinfo['size_kb']:.1f} KB · {rag_text} · {pinfo['timestamp']}</span>
+                    <span style="color:#666;">{pinfo['size_kb']:.1f}&nbsp;KB · {rag_text} · {pinfo['timestamp']}</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+
+        if st.button(
+            "🗑️ Limpiar archivos RAG",
+            key="btn_clear_docs",
+            help="Elimina los archivos indexados del RAG para este workspace. Los PDFs de metodología son globales y no se ven afectados.",
+        ):
+            if "rag" in st.session_state:
+                st.session_state.rag.clear_documents()
+            st.session_state.processed_files = {}
+            st.session_state.uploaded_file = None
+            _get_ws_store().save_workspace(st.session_state.current_workspace_id, st.session_state)
+            st.rerun()
 
     st.markdown("---")
 
     # ── Session controls ─────────────────────────────────────
     st.markdown("### ⚙️ Controles de sesión")
 
-    if st.button("🔄 Nueva conversación", key="new_chat", use_container_width=True):
-        # Clear RAG memory for this session before creating a new one
+    if st.button("🔄 Nueva conversación", key="new_chat", width='stretch'):
+        # Keep RAG docs indexed — only clear the conversation turns
         if "rag" in st.session_state:
-            st.session_state.rag.clear_session()
-        new_id = str(uuid.uuid4())
+            st.session_state.rag.clear_conversation()
         st.session_state.messages = []
         st.session_state.chat_history = []
         st.session_state.chat_started = False
         st.session_state.greeting_added = False
         st.session_state.uploaded_file = None
-        st.session_state.processed_files = {}
-        st.session_state.user_topics = []
-        st.session_state.session_id = new_id
         st.session_state.rag_last_context = {"turns": [], "doc_chunks": [], "has_context": False}
-        st.session_state.rag = RAGManager(new_id)
+        st.session_state.llm_call_count = 0
+        st.session_state.llm_total_time_ms = 0.0
+        st.session_state.llm_errors = 0
+        st.session_state.rag_retrieval_count = 0
+        st.session_state.rag_hit_count = 0
+        _get_ws_store().save_workspace(st.session_state.current_workspace_id, st.session_state)
         st.rerun()
 
-    if st.button("📥 Exportar conversación", key="export_chat", use_container_width=True):
+    if st.button("📥 Exportar conversación", key="export_chat", width='stretch'):
         markdown_text = get_chat_history_markdown(st.session_state)
         b64 = base64.b64encode(markdown_text.encode()).decode()
         file_name = f"english_teacher_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
@@ -437,6 +512,7 @@ with st.sidebar:
             "⬇️ Descargar historial (Markdown)</a>"
         )
         st.markdown(href, unsafe_allow_html=True)
+
     # ── RAG + observability panel ─────────────────────────────
     if st.session_state.get("chat_started", False):
         with st.expander("🧠 Memoria RAG & Métricas", expanded=False):
@@ -468,7 +544,8 @@ with st.sidebar:
                 st.markdown(
                     f"Turnos indexados: **{stats['conversation_turns']}** · "
                     f"Fragmentos de archivos: **{stats['document_chunks']}** · "
-                    f"Sesión: `{stats['session_id'][:16]}…`"
+                    f"Metodología (global): **{stats.get('methodology_chunks', 0)}** · "
+                    f"Workspace: `{stats['session_id'][:16]}…`"
                 )
                 st.markdown("---")
 
@@ -670,4 +747,5 @@ if user_input:
         st.session_state.greeting_added = True
 
     process_question(user_input, st.session_state)
+    _get_ws_store().save_workspace(st.session_state.current_workspace_id, st.session_state)
     st.rerun()

@@ -35,3 +35,8 @@ Thumbs.db
 # ChromaDB
 chromadb/
 rag_store/
+
+# Workspace
+workspace/
+workspaces/
+docs/
