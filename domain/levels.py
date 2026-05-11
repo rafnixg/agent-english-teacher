@@ -435,14 +435,6 @@ FUTURE_FEATURES: list[dict] = [
         ),
     },
     {
-        "title": "🤝 Conversación con Nativos",
-        "description": "Conecta con hablantes nativos de inglés para intercambios de idiomas.",
-        "detail": (
-            "Sesiones de intercambio lingüístico con nativos de inglés que aprenden español. "
-            "Práctica de conversación real con feedback posterior de la IA."
-        ),
-    },
-    {
         "title": "📚 Biblioteca de Contenidos",
         "description": "Accede a textos, podcasts y vídeos clasificados por nivel CEFR.",
         "detail": (
@@ -450,25 +442,7 @@ FUTURE_FEATURES: list[dict] = [
             "por nivel CEFR y tema. Con ejercicios de comprensión integrados y "
             "análisis de vocabulario automático."
         ),
-    },
-    {
-        "title": "📱 Modo Móvil y Offline",
-        "description": "Aprende donde quieras, incluso sin conexión.",
-        "detail": (
-            "App móvil con descarga de lecciones para usar sin internet. "
-            "Sincronización automática al recuperar la conexión. "
-            "Notificaciones de repaso con spaced repetition."
-        ),
-    },
-    {
-        "title": "🎮 Gamificación",
-        "description": "Aprende inglés con retos diarios, rachas y recompensas.",
-        "detail": (
-            "Sistema de puntos, medallas y racha diaria para mantener la motivación. "
-            "Retos semanales adaptados a tu nivel CEFR. "
-            "Ranking opcional con otros estudiantes hispanohablantes."
-        ),
-    },
+    }
 ]
 
 
