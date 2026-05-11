@@ -51,10 +51,64 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-    .main { background-color: #f8f9fa; }
+    /* ── Design tokens ─────────────────────────────────────── */
+    :root {
+        --bg-page:        #f8f9fa;
+        --bg-sidebar:     #f0f2f5;
+        --bg-card:        #ffffff;
+        --bg-user-msg:    #e6f7ff;
+        --bg-asst-msg:    #f0f2f5;
+        --bg-cert:        #fff8e1;
+        --bg-coming-soon: #fff8e1;
+        --bg-table-even:  #f3f3f3;
+
+        --text-primary:   #0d1117;
+        --text-secondary: #555;
+        --text-cert:      inherit;
+        --border-main:    #ddd;
+        --border-cert:    #FF9800;
+        --border-coming:  #FF9800;
+
+        --accent:         #1a73e8;
+        --accent-hover:   #0d5cbf;
+
+        --shadow-sm:  0 2px 5px  rgba(0,0,0,0.06);
+        --shadow-md:  0 4px 12px rgba(0,0,0,0.08);
+        --shadow-tbl: 0 0 20px   rgba(0,0,0,0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg-page:        #0e1117;
+            --bg-sidebar:     #161b22;
+            --bg-card:        #1c2128;
+            --bg-user-msg:    #1a2e44;
+            --bg-asst-msg:    #21262d;
+            --bg-cert:        #2a2000;
+            --bg-coming-soon: #2a2000;
+            --bg-table-even:  #21262d;
+
+            --text-primary:   #e6edf3;
+            --text-secondary: #8b949e;
+            --text-cert:      #e6edf3;
+            --border-main:    #30363d;
+            --border-cert:    #e0a000;
+            --border-coming:  #e0a000;
+
+            --accent:         #388bfd;
+            --accent-hover:   #58a6ff;
+
+            --shadow-sm:  0 2px 5px  rgba(0,0,0,0.3);
+            --shadow-md:  0 4px 12px rgba(0,0,0,0.4);
+            --shadow-tbl: 0 0 20px   rgba(0,0,0,0.5);
+        }
+    }
+
+    /* ── Base ──────────────────────────────────────────────── */
+    .main { background-color: var(--bg-page); color: var(--text-primary); }
     .stApp { max-width: 1200px; margin: 0 auto; }
 
-    /* Chat messages */
+    /* ── Chat messages ─────────────────────────────────────── */
     .chat-message {
         padding: 1.5rem;
         border-radius: 0.8rem;
@@ -63,14 +117,15 @@ st.markdown(
         flex-direction: row;
         align-items: flex-start;
         gap: 0.75rem;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        box-shadow: var(--shadow-sm);
+        color: var(--text-primary);
     }
     .chat-message.user {
-        background-color: #e6f7ff;
+        background-color: var(--bg-user-msg);
         margin-left: 2rem;
     }
     .chat-message.assistant {
-        background-color: #f0f2f5;
+        background-color: var(--bg-asst-msg);
         margin-right: 2rem;
     }
     .chat-message .avatar {
@@ -81,33 +136,40 @@ st.markdown(
     }
     .chat-message .message { flex: 1; }
 
-    /* Inputs */
+    /* ── Inputs ────────────────────────────────────────────── */
     .stTextInput > div > div > input,
     .stTextArea > div > div > textarea {
-        border-radius: 10px; border: 1px solid #ddd;
+        border-radius: 10px;
+        border: 1px solid var(--border-main);
+        background-color: var(--bg-card);
+        color: var(--text-primary);
     }
 
-    /* Buttons */
+    /* ── Buttons ───────────────────────────────────────────── */
     .stButton > button {
         border-radius: 10px;
         padding: 0.5rem 1rem;
-        background-color: #1a73e8;
+        background-color: var(--accent);
         color: white;
         font-weight: bold;
         width: 100%; height: 44px;
         display: flex; align-items: center; justify-content: center;
         transition: all 0.3s ease;
+        border: none;
     }
     .stButton > button:hover {
-        background-color: #0d5cbf;
+        background-color: var(--accent-hover);
         transform: translateY(-2px);
     }
 
-    /* Sidebar */
-    .stSidebar { background-color: #f0f2f5; padding: 2rem 1rem; }
-    .sidebar-title { text-align: center; font-weight: bold; margin-bottom: 2rem; color: #1a73e8; }
+    /* ── Sidebar ───────────────────────────────────────────── */
+    .stSidebar { background-color: var(--bg-sidebar); padding: 2rem 1rem; }
+    .sidebar-title {
+        text-align: center; font-weight: bold;
+        margin-bottom: 2rem; color: var(--accent);
+    }
 
-    /* Level badges */
+    /* ── Level badges ──────────────────────────────────────── */
     .level-badge {
         display: inline-block;
         padding: 0.25rem 0.75rem;
@@ -124,54 +186,57 @@ st.markdown(
     .level-badge.C1 { background-color: #9C27B0; }
     .level-badge.C2 { background-color: #F44336; }
 
-    /* Level background tints */
-    .level-bg-A1 { background-color: rgba(76,175,80,0.08); }
-    .level-bg-A2 { background-color: rgba(139,195,74,0.08); }
-    .level-bg-B1 { background-color: rgba(33,150,243,0.08); }
-    .level-bg-B2 { background-color: rgba(63,81,181,0.08); }
-    .level-bg-C1 { background-color: rgba(156,39,176,0.08); }
-    .level-bg-C2 { background-color: rgba(244,67,54,0.08); }
+    /* ── Level background tints ────────────────────────────── */
+    .level-bg-A1 { background-color: rgba(76,175,80,0.10); }
+    .level-bg-A2 { background-color: rgba(139,195,74,0.10); }
+    .level-bg-B1 { background-color: rgba(33,150,243,0.10); }
+    .level-bg-B2 { background-color: rgba(63,81,181,0.10); }
+    .level-bg-C1 { background-color: rgba(156,39,176,0.10); }
+    .level-bg-C2 { background-color: rgba(244,67,54,0.10); }
 
-    /* Welcome card */
+    /* ── Welcome card ──────────────────────────────────────── */
     .welcome-card {
-        background-color: white;
+        background-color: var(--bg-card);
         border-radius: 16px;
         padding: 2rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        box-shadow: var(--shadow-md);
         margin-bottom: 2rem;
-        border-top: 4px solid #1a73e8;
+        border-top: 4px solid var(--accent);
+        color: var(--text-primary);
     }
     .welcome-header { display: flex; align-items: center; margin-bottom: 1rem; }
     .welcome-icon { font-size: 2.5rem; margin-right: 1rem; }
 
-    /* Certification card */
+    /* ── Certification card ────────────────────────────────── */
     .cert-card {
-        background-color: #fff8e1;
+        background-color: var(--bg-cert);
         border-radius: 10px;
         padding: 12px 16px;
         margin: 10px 0;
-        border-left: 4px solid #FF9800;
+        border-left: 4px solid var(--border-cert);
         font-size: 0.88rem;
+        color: var(--text-cert);
     }
 
-    /* Tables */
+    /* ── Tables ────────────────────────────────────────────── */
     table {
         width: 100%;
         border-collapse: collapse;
         margin: 1rem 0;
         font-size: 0.9em;
         font-family: sans-serif;
-        box-shadow: 0 0 20px rgba(0,0,0,0.12);
+        box-shadow: var(--shadow-tbl);
         border-radius: 8px;
         overflow: hidden;
+        color: var(--text-primary);
     }
-    thead tr { background-color: #1a73e8; color: #fff; text-align: left; }
+    thead tr { background-color: var(--accent); color: #fff; text-align: left; }
     th, td { padding: 12px 15px; }
-    tbody tr { border-bottom: 1px solid #ddd; }
-    tbody tr:nth-of-type(even) { background-color: #f3f3f3; }
-    tbody tr:last-of-type { border-bottom: 2px solid #1a73e8; }
+    tbody tr { border-bottom: 1px solid var(--border-main); }
+    tbody tr:nth-of-type(even) { background-color: var(--bg-table-even); }
+    tbody tr:last-of-type { border-bottom: 2px solid var(--accent); }
 
-    /* Main title */
+    /* ── Main title ────────────────────────────────────────── */
     .main-title {
         font-size: 2rem;
         font-weight: bold;
@@ -179,16 +244,18 @@ st.markdown(
         display: flex;
         align-items: center;
         gap: 0.5rem;
+        color: var(--text-primary);
     }
 
-    /* Coming soon cards */
+    /* ── Coming soon cards ─────────────────────────────────── */
     .coming-soon-container {
-        background-color: #fff8e1;
+        background-color: var(--bg-coming-soon);
         border-radius: 12px;
         padding: 20px;
         margin: 10px 0;
         text-align: center;
-        border: 1px dashed #FF9800;
+        border: 1px dashed var(--border-coming);
+        color: var(--text-primary);
     }
     .coming-soon-badge {
         background-color: #FF9800;
@@ -201,7 +268,7 @@ st.markdown(
         display: inline-block;
     }
 
-    /* Mobile */
+    /* ── Mobile ────────────────────────────────────────────── */
     @media (max-width: 768px) {
         .chat-message { padding: 1rem; margin-left: 0.5rem; margin-right: 0.5rem; }
         .welcome-card { padding: 1.5rem; }
@@ -460,9 +527,10 @@ with st.sidebar:
                 f"""
                 <div style="border-left:3px solid {border_color}; padding:6px 10px;
                             border-radius:6px; margin-bottom:6px;
-                            background:rgba(0,0,0,0.03); font-size:0.82rem;">
+                            background:rgba(0,0,0,0.03); font-size:0.82rem;
+                            color:var(--text-primary);">
                     {icon} <strong>{pname}</strong><br>
-                    <span style="color:#666;">{pinfo['size_kb']:.1f}&nbsp;KB · {rag_text} · {pinfo['timestamp']}</span>
+                    <span style="color:var(--text-secondary);">{pinfo['size_kb']:.1f}&nbsp;KB · {rag_text} · {pinfo['timestamp']}</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -518,22 +586,57 @@ with st.sidebar:
         with st.expander("🧠 Memoria RAG & Métricas", expanded=False):
             rag = st.session_state.get("rag")
 
-            # ── Session metrics ───────────────────────────────
-            call_count = st.session_state.get("llm_call_count", 0)
-            total_ms = st.session_state.get("llm_total_time_ms", 0.0)
-            errors = st.session_state.get("llm_errors", 0)
+            # ── LLM metrics ───────────────────────────────────
+            call_count   = st.session_state.get("llm_call_count", 0)
+            total_ms     = st.session_state.get("llm_total_time_ms", 0.0)
+            min_ms       = st.session_state.get("llm_min_duration_ms", None)
+            max_ms       = st.session_state.get("llm_max_duration_ms", 0.0)
+            errors       = st.session_state.get("llm_errors", 0)
+            in_tok       = st.session_state.get("llm_total_input_tokens_est", 0)
+            out_tok      = st.session_state.get("llm_total_output_tokens_est", 0)
+            cost_usd     = st.session_state.get("llm_total_cost_usd", 0.0)
+            model_name   = st.session_state.get("llm_model_name", "—")
+            by_level     = st.session_state.get("llm_calls_by_level", {})
+
+            avg_ms = (total_ms / call_count) if call_count else 0.0
+            min_ms_disp = f"{min_ms:.0f} ms" if min_ms is not None else "—"
+
+            st.markdown("**🤖 LLM**")
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Llamadas", call_count)
+            c2.metric("Tiempo medio", f"{avg_ms:.0f} ms")
+            c3.metric("Min / Máx", f"{min_ms_disp} / {max_ms:.0f} ms")
+            c4.metric("Errores", errors)
+
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Tokens entrada ~", f"{in_tok:,}")
+            c2.metric("Tokens salida ~", f"{out_tok:,}")
+            c3.metric("Costo est.", f"${cost_usd:.4f}")
+            c4.metric("Modelo", model_name.split("/")[-1] if "/" in model_name else model_name)
+
+            if by_level:
+                level_order = ["A1", "A2", "B1", "B2", "C1", "C2"]
+                level_str = " · ".join(
+                    f"**{lv}**: {by_level[lv]}"
+                    for lv in level_order if lv in by_level
+                )
+                st.caption(f"Llamadas por nivel — {level_str}")
+
+            st.markdown("---")
+
+            # ── RAG metrics ───────────────────────────────────
             ret_count = st.session_state.get("rag_retrieval_count", 0)
             hit_count = st.session_state.get("rag_hit_count", 0)
-            avg_ms = (total_ms / call_count) if call_count else 0.0
-            hit_pct = int(hit_count / ret_count * 100) if ret_count else 0
+            dist_sum  = st.session_state.get("rag_distance_sum", 0.0)
+            dist_n    = st.session_state.get("rag_distance_n", 0)
+            hit_pct   = int(hit_count / ret_count * 100) if ret_count else 0
+            avg_sim   = int((1 - dist_sum / dist_n) * 100) if dist_n else 0
 
-            st.markdown("**📊 Métricas de sesión**")
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Llamadas LLM", call_count)
-            col2.metric("Tiempo medio", f"{avg_ms:.0f} ms")
-            col3.metric("Errores", errors)
-            col1.metric("RAG hits", f"{hit_count}/{ret_count}")
-            col2.metric("Tasa de hits", f"{hit_pct} %")
+            st.markdown("**🔎 RAG**")
+            r1, r2, r3 = st.columns(3)
+            r1.metric("Recuperaciones", ret_count)
+            r2.metric("Hits (contexto inyectado)", f"{hit_count} ({hit_pct}%)")
+            r3.metric("Similitud media", f"{avg_sim}%")
 
             st.markdown("---")
 
@@ -674,8 +777,8 @@ for i, tab in enumerate(feature_tabs):
                 <div style="font-size:1.1rem; font-weight:bold; margin-bottom:8px;">
                     {feat["title"]} <span class="coming-soon-badge">Próximamente</span>
                 </div>
-                <p style="color:#555; margin-bottom:12px;">{feat["detail"]}</p>
-                <p style="font-size:0.88rem; color:#888;">
+                <p style="color:var(--text-secondary); margin-bottom:12px;">{feat["detail"]}</p>
+                <p style="font-size:0.88rem; color:var(--text-secondary);">
                     ¡Estamos trabajando para traerte esta función pronto!
                 </p>
             </div>

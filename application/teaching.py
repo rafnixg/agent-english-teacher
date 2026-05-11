@@ -63,6 +63,20 @@ def process_question(question: str, session_state) -> None:
         rag.add_turn("user", question, current_level, session_state.user_topics)
         rag.add_turn("assistant", response, current_level, [])
 
+    # ── RAG distance tracking ─────────────────────────────────
+    ctx = session_state.get("rag_last_context", {})
+    all_distances = (
+        [t["distance"] for t in ctx.get("turns", [])]
+        + [c["distance"] for c in ctx.get("doc_chunks", [])]
+    )
+    if all_distances:
+        session_state["rag_distance_sum"] = (
+            session_state.get("rag_distance_sum", 0.0) + sum(all_distances)
+        )
+        session_state["rag_distance_n"] = (
+            session_state.get("rag_distance_n", 0) + len(all_distances)
+        )
+
     if getattr(session_state, "current_level_changed", False):
         session_state.current_level_changed = False
 

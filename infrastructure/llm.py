@@ -449,11 +449,61 @@ Los siguientes fragmentos de materiales de metodología son relevantes para esta
             len(collected),
         )
 
-        # Update session-level metrics
+        # ── Token estimation (≈4 chars/token for mixed ES/EN text) ──
+        input_chars = sum(
+            len(m["content"]) if isinstance(m["content"], str)
+            else sum(p.get("text", "").__len__() for p in m["content"] if isinstance(p, dict))
+            for m in formatted_messages
+        )
+        input_tokens_est  = input_chars  // 4
+        output_tokens_est = len(collected) // 4
+
+        # ── Cost estimation (OpenRouter prices per 1M tokens) ──────
+        _PRICE_PER_M: dict[str, tuple[float, float]] = {
+            # model_id: (input_usd_per_1M, output_usd_per_1M)
+            "openai/gpt-4o-mini":        (0.15,  0.60),
+            "openai/gpt-4o":             (2.50, 10.00),
+            "openai/gpt-4-turbo":        (10.00, 30.00),
+            "anthropic/claude-3-haiku":  (0.25,  1.25),
+            "anthropic/claude-3-sonnet": (3.00, 15.00),
+            "anthropic/claude-3-opus":  (15.00, 75.00),
+            "google/gemini-flash-1.5":   (0.075, 0.30),
+            "google/gemini-pro-1.5":     (1.25,  5.00),
+            "meta-llama/llama-3.1-8b-instruct":  (0.06,  0.06),
+            "meta-llama/llama-3.1-70b-instruct": (0.52,  0.75),
+        }
+        price_in, price_out = _PRICE_PER_M.get(model_name, (1.00, 3.00))
+        call_cost_usd = (input_tokens_est * price_in + output_tokens_est * price_out) / 1_000_000
+
+        _log.info(
+            "LLM tokens | level=%s in_tok=%d out_tok=%d cost_usd=%.6f model=%s",
+            level_code, input_tokens_est, output_tokens_est, call_cost_usd, model_name,
+        )
+
+        # ── Update session-level metrics ────────────────────────────
         session_state["llm_call_count"] = session_state.get("llm_call_count", 0) + 1
         session_state["llm_total_time_ms"] = (
             session_state.get("llm_total_time_ms", 0.0) + elapsed_ms
         )
+        session_state["llm_last_duration_ms"] = elapsed_ms
+        session_state["llm_min_duration_ms"] = min(
+            session_state.get("llm_min_duration_ms", float("inf")), elapsed_ms
+        )
+        session_state["llm_max_duration_ms"] = max(
+            session_state.get("llm_max_duration_ms", 0.0), elapsed_ms
+        )
+        session_state["llm_total_input_tokens_est"] = (
+            session_state.get("llm_total_input_tokens_est", 0) + input_tokens_est
+        )
+        session_state["llm_total_output_tokens_est"] = (
+            session_state.get("llm_total_output_tokens_est", 0) + output_tokens_est
+        )
+        session_state["llm_total_cost_usd"] = (
+            session_state.get("llm_total_cost_usd", 0.0) + call_cost_usd
+        )
+        by_level = session_state.setdefault("llm_calls_by_level", {})
+        by_level[level_code] = by_level.get(level_code, 0) + 1
+        session_state["llm_model_name"] = model_name
 
         # RAG hit metric (rag_last_context was already stored by this point)
         ctx = session_state.get("rag_last_context", {})
